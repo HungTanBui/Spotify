@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Khám phá và nghe nhạc trending — ArtistAutrian Web Player" />
+    <title>ArtistAutrian — Music Player</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+
+      <aside class="sidebar" id="sidebar">
+
+        <!-- Logo -->
+        <div class="sidebar-logo">
+          <div class="logo" style="display: flex; align-items: center; gap: 10px;">
+            <i class="fa-solid fa-music" style="font-size: 28px; color: var(--spotify-green);"></i>
+            <h1 style="font-size: 22px; font-weight: 800; color: var(--text-base); margin: 0;">ArtistAutrian</h1>
+          </div>
+        </div>
+
+        <!-- Nav -->
+        <nav class="sidebar-nav">
+          <a href="#" class="nav-item active" id="nav-home">
+            <i class="fa-solid fa-house nav-icon"></i>
+            <span>Home</span>
+          </a>
+          <a href="#" class="nav-item" id="nav-search" onclick="focusSearch(event)">
+            <i class="fa-solid fa-magnifying-glass nav-icon"></i>
+            <span>Search</span>
+          </a>
+        </nav>
+
+        <!-- Library -->
+        <div class="sidebar-library">
+          <div class="library-header">
+            <div class="library-title">
+              <i class="fa-solid fa-book-bookmark"></i>
+              <span>Your Library</span>
+            </div>
+            <button class="lib-btn" title="Create playlist">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+          </div>
+
+          <div class="library-promo">
+            <p class="promo-title">Create your first playlist</p>
+            <p class="promo-sub">It's easy, we'll help you</p>
+            <button class="promo-btn">Create playlist</button>
+          </div>
+
+          <div class="library-promo" style="margin-top:12px">
+            <p class="promo-title">Let's find some podcasts to follow</p>
+            <p class="promo-sub">We'll keep you updated on new episodes</p>
+            <button class="promo-btn">Browse podcasts</button>
+          </div>
+        </div>
+
+      </aside>
+
+      <div class="main-wrapper">
+
+        <!-- Top Topbar -->
+        <header class="topbar" id="topbar">
+          <div class="topbar-left">
+            <button class="topbar-arrow" id="btn-back" disabled title="Back">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button class="topbar-arrow" id="btn-forward" disabled title="Forward">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+
+          <!-- Search Bar (topbar) -->
+          <div class="topbar-search" id="topbar-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="text"
+              id="input-search"
+              placeholder="What do you want to play?"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="topbar-right">
+            <button class="topbar-pill" onclick="handleLogin()">
+              <i class="fa-brands fa-spotify"></i>
+              Open Spotify
+            </button>
+          </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <main class="content-scroll" id="content-scroll">
+
+          <!-- Dynamic gradient hero -->
+          <div class="content-gradient" id="content-gradient"></div>
+
+          <!-- Greeting -->
+          <section class="greeting-section">
+            <h1 id="hero-greeting" class="greeting-title">Good evening</h1>
+
+            <!-- Quick picks row (featured 6 cards) -->
+            <div class="quick-picks" id="quick-picks">
+              <!-- populated by JS -->
+            </div>
+          </section>
+
+          <!-- Main Track Grid -->
+          <section class="tracks-section">
+            <div class="tracks-header">
+              <h2 class="tracks-title" id="section-title">Trending Now</h2>
+              <button class="show-all-btn" id="track-count">Show all</button>
+            </div>
+            <div class="tracks-grid" id="track-section">
+              <!-- Skeleton -->
+              <div class="track-skeleton"></div>
+              <div class="track-skeleton"></div>
+              <div class="track-skeleton"></div>
+              <div class="track-skeleton"></div>
+              <div class="track-skeleton"></div>
+            </div>
+          </section>
+
+        </main>
+      </div>
+
+    </div><!-- end app-shell -->
+
+    <div class="player-bar" id="player-bar">
+
+      <!-- Track Info -->
+      <div class="player-track" id="player-track">
+        <div class="player-art-wrap">
+          <img id="player-art" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="player-art" style="background-color: #282828;" />
+          <div class="player-art-glow" id="player-art-glow"></div>
+        </div>
+        <div class="player-meta">
+          <div class="player-track-name" id="player-track-name">—</div>
+          <div class="player-artist-name" id="player-artist-name">—</div>
+        </div>
+        <button class="player-heart" id="player-heart" title="Save to liked songs">
+          <i class="fa-regular fa-heart"></i>
+        </button>
+      </div>
+
+      <!-- Controls -->
+      <div class="player-controls">
+        <div class="control-buttons">
+          <button class="ctrl-btn ctrl-secondary" id="btn-shuffle" title="Shuffle">
+            <i class="fa-solid fa-shuffle"></i>
+          </button>
+          <button class="ctrl-btn ctrl-secondary" id="btn-prev" title="Previous">
+            <i class="fa-solid fa-backward-step"></i>
+          </button>
+          <button class="ctrl-btn ctrl-play" id="btn-play" title="Play/Pause">
+            <i class="fa-solid fa-play"></i>
+          </button>
+          <button class="ctrl-btn ctrl-secondary" id="btn-next" title="Next">
+            <i class="fa-solid fa-forward-step"></i>
+          </button>
+          <button class="ctrl-btn ctrl-secondary" id="btn-repeat" title="Repeat">
+            <i class="fa-solid fa-repeat"></i>
+          </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-row">
+          <span class="time-label" id="time-current">0:00</span>
+          <div class="progress-bar-wrap" id="progress-wrap">
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="progress-fill"></div>
+              <div class="progress-thumb" id="progress-thumb"></div>
+            </div>
+          </div>
+          <span class="time-label" id="time-total">0:30</span>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="player-right">
+        <button class="ctrl-btn ctrl-secondary sm" title="Queue">
+          <i class="fa-solid fa-list"></i>
+        </button>
+        <div class="volume-group">
+          <button class="ctrl-btn ctrl-secondary sm" id="btn-mute" title="Mute">
+            <i class="fa-solid fa-volume-high"></i>
+          </button>
+          <div class="volume-bar-wrap">
+            <div class="volume-bar-bg">
+              <div class="volume-bar-fill" id="volume-fill" style="width:80%"></div>
+              <div class="volume-thumb" id="volume-thumb"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end player-bar -->
+
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.9.0/axios.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
