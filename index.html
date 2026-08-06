@@ -57,8 +57,10 @@
           <div class="library-promo" style="margin-top:12px">
             <p class="promo-title">Let's find some podcasts to follow</p>
             <p class="promo-sub">We'll keep you updated on new episodes</p>
-            <button class="promo-btn">Browse podcasts</button>
+            <button class="promo-btn" id="btn-browse-podcasts">Browse podcasts</button>
           </div>
+          
+          <div id="user-playlists" class="user-playlists"></div>
         </div>
 
       </aside>
@@ -102,21 +104,55 @@
           <!-- Dynamic gradient hero -->
           <div class="content-gradient" id="content-gradient"></div>
 
-          <!-- Greeting -->
-          <section class="greeting-section">
-            <h1 id="hero-greeting" class="greeting-title">Good evening</h1>
+          <!-- HOME VIEW -->
+          <div id="home-view">
+            <!-- Greeting -->
+            <section class="greeting-section">
+              <!-- Quick picks row (featured 6 cards) -->
+              <div class="quick-picks" id="quick-picks">
+                <!-- populated by JS -->
+              </div>
+            </section>
 
-            <!-- Quick picks row (featured 6 cards) -->
-            <div class="quick-picks" id="quick-picks">
-              <!-- populated by JS -->
-            </div>
-          </section>
+            <!-- Popular Artists -->
+            <section class="tracks-section" id="artists-container" style="display: none; padding-top: 0;">
+              <div class="tracks-header">
+                <h2 class="tracks-title">Popular Artists</h2>
+                <div class="slider-controls">
+                  <button class="slider-arrow" onclick="scrollSlider('artist-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
+                  <button class="slider-arrow" onclick="scrollSlider('artist-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+              </div>
+              <div class="tracks-grid artists-grid" id="artist-section">
+                <!-- populated by JS -->
+              </div>
+            </section>
+            
+            <!-- Popular Albums -->
+            <section class="tracks-section" id="albums-container" style="display: none; padding-top: 0;">
+              <div class="tracks-header">
+                <h2 class="tracks-title">Albums</h2>
+                <div class="slider-controls">
+                  <button class="slider-arrow" onclick="scrollSlider('album-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
+                  <button class="slider-arrow" onclick="scrollSlider('album-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+              </div>
+              <div class="tracks-grid" id="album-section">
+                <!-- populated by JS -->
+              </div>
+            </section>
 
           <!-- Main Track Grid -->
           <section class="tracks-section">
             <div class="tracks-header">
               <h2 class="tracks-title" id="section-title">Trending Now</h2>
-              <button class="show-all-btn" id="track-count">Show all</button>
+              <div style="display: flex; gap: 16px; align-items: center;">
+                <div class="slider-controls">
+                  <button class="slider-arrow" onclick="scrollSlider('track-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
+                  <button class="slider-arrow" onclick="scrollSlider('track-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+                <button class="show-all-btn" id="track-count">Show all</button>
+              </div>
             </div>
             <div class="tracks-grid" id="track-section">
               <!-- Skeleton -->
@@ -127,6 +163,52 @@
               <div class="track-skeleton"></div>
             </div>
           </section>
+          </div> <!-- END HOME VIEW -->
+
+          <!-- TRACK DETAIL VIEW -->
+          <div id="track-detail-view" class="hidden">
+            <!-- Huge Header -->
+            <div class="track-detail-header">
+              <img src="" id="detail-cover" alt="Cover" class="detail-cover" />
+              <div class="detail-meta">
+                <span class="detail-type">Bài hát</span>
+                <h1 id="detail-title" class="detail-title">Title</h1>
+                <div class="detail-artist-info">
+                  <img src="" id="detail-artist-avatar" alt="Artist" class="detail-artist-avatar hidden" />
+                  <span id="detail-artists" class="detail-artists">Artist</span>
+                  <span class="detail-bullet">•</span>
+                  <span id="detail-year" class="detail-year">2026</span>
+                  <span class="detail-bullet">•</span>
+                  <span id="detail-duration" class="detail-duration">0:00</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="track-detail-actions">
+              <button class="detail-play-btn" id="detail-play-btn">
+                <i class="fa-solid fa-play"></i>
+              </button>
+              <button class="detail-action-btn"><i class="fa-regular fa-heart"></i></button>
+              <button class="detail-action-btn"><i class="fa-solid fa-ellipsis"></i></button>
+            </div>
+
+            <div class="track-detail-content">
+              <div class="lyrics-column">
+                <h2>Lời bài hát</h2>
+                <div class="lyrics-text" id="detail-lyrics">
+                  I feel the pain and anger, wicked monster, losin' control<br>
+                  I'm ready for a battle, wakened shadow, blood on my soul<br>
+                  Burn it, burning it all, heavens, let them fall (ha-ha)<br>
+                  They taste of bitter ashes, littered plastic, crumblin' away<br>
+                  They glimpse the broken faces, devil racin', searching for faith<br>
+                  Crushing, crushing it all, shadows, watch them crawl (ah-ha-ha)
+                </div>
+              </div>
+              <div class="artists-column" id="detail-artists-column">
+                <!-- JS will populate -->
+              </div>
+            </div>
+          </div> <!-- END TRACK DETAIL VIEW -->
 
         </main>
       </div>
@@ -204,6 +286,21 @@
     </div><!-- end player-bar -->
 
     <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="login-overlay">
+      <div class="login-box">
+        <i class="fa-brands fa-spotify login-logo" style="font-size: 50px; color: var(--spotify-green);"></i>
+        <h2 style="margin: 15px 0;">ArtistAutrian Player</h2>
+        <p style="color: #b3b3b3; line-height: 1.5; margin-bottom: 20px;">Vui lòng đăng nhập bằng tài khoản Spotify Premium để có thể nghe nhạc trọn vẹn.</p>
+        <button id="btn-login" class="promo-btn" style="width: 100%; font-size: 16px; padding: 12px; background: var(--spotify-green); color: black;">
+          Đăng nhập Spotify
+        </button>
+      </div>
+    </div>
+
+    <!-- Spotify Web Playback SDK -->
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.9.0/axios.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="config.js"></script>
     <script src="script.js"></script>

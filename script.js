@@ -1,34 +1,182 @@
 let searchTimeout = null;
 let currentTrackId = null;
-let currentAudio = new Audio(); // Global audio instance
+let spotifyPlayer = null;
+let spotifyDeviceId = null;
 let isPlaying = false;
 let currentVolume = 0.8;
-let allTracks = []; // Store current track list
+let allTracks = [];
 let accessToken = null;
+let currentOffset = 0;
+let currentQuery = '';
+let playlistCount = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
   setGreeting();
   setupScrollEffect();
   setupSearch();
-  setupPlayerControls();
-  initApp();
+  setupUIHandlers();
+
+  // Check for OAuth Code in URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const code = urlParams.get('code');
+
+  if (code) {
+    exchangeCodeForToken(code);
+  } else if (localStorage.getItem('spotify_access_token')) {
+    accessToken = localStorage.getItem('spotify_access_token');
+    document.getElementById('login-overlay').classList.add('hidden');
+    // SDK initialization will happen in onSpotifyWebPlaybackSDKReady
+  } else {
+    // Show login overlay
+    document.getElementById('login-overlay').classList.remove('hidden');
+    document.getElementById('btn-login').addEventListener('click', handleSpotifyLogin);
+  }
 });
+
+function generateRandomString(length) {
+  let text = '';
+  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  for (let i = 0; i < length; i++) {
+    text += possible.charAt(Math.floor(Math.random() * possible.length));
+  }
+  return text;
+}
+
+async function generateCodeChallenge(codeVerifier) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(codeVerifier);
+  const digest = await window.crypto.subtle.digest('SHA-256', data);
+
+  return btoa(String.fromCharCode.apply(null, [...new Uint8Array(digest)]))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+async function handleSpotifyLogin() {
+  const verifier = generateRandomString(128);
+  localStorage.setItem('spotify_verifier', verifier);
+  const challenge = await generateCodeChallenge(verifier);
+
+  const scopes = SPOTIFY_CONFIG.SCOPES.join(' ');
+  const url = `https://accounts.spotify.com/authorize?client_id=${SPOTIFY_CONFIG.CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(SPOTIFY_CONFIG.REDIRECT_URI)}&scope=${encodeURIComponent(scopes)}&code_challenge_method=S256&code_challenge=${challenge}&show_dialog=true`;
+  window.location.href = url;
+}
+
+async function exchangeCodeForToken(code) {
+  const verifier = localStorage.getItem('spotify_verifier');
+  const body = new URLSearchParams({
+    client_id: SPOTIFY_CONFIG.CLIENT_ID,
+    grant_type: 'authorization_code',
+    code: code,
+    redirect_uri: SPOTIFY_CONFIG.REDIRECT_URI,
+    code_verifier: verifier
+  });
+
+  try {
+    const response = await axios.post('https://accounts.spotify.com/api/token', body, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+    });
+    accessToken = response.data.access_token;
+    localStorage.setItem('spotify_access_token', accessToken);
+
+    // Xóa code khỏi URL để tránh fetch lỗi khi F5
+    window.history.replaceState({}, document.title, window.location.pathname);
+    document.getElementById('login-overlay').classList.add('hidden');
+
+    // Tải lại trang để SDK nhận token
+    window.location.reload();
+  } catch (err) {
+    console.error('Lỗi lấy token:', err);
+    localStorage.removeItem('spotify_access_token');
+    window.location.href = window.location.pathname; // Reset
+  }
+}
+
+window.onSpotifyWebPlaybackSDKReady = () => {
+  if (!accessToken) return;
+
+  spotifyPlayer = new Spotify.Player({
+    name: 'ArtistAutrian Web Player',
+    getOAuthToken: cb => { cb(accessToken); },
+    volume: currentVolume
+  });
+
+  // Error handling
+  spotifyPlayer.addListener('initialization_error', ({ message }) => { console.error(message); renderError("Lỗi khởi tạo SDK"); });
+  spotifyPlayer.addListener('authentication_error', ({ message }) => {
+    console.error(message);
+    localStorage.removeItem('spotify_access_token');
+    handleSpotifyLogin();
+  });
+  spotifyPlayer.addListener('account_error', ({ message }) => {
+    console.error(message);
+    renderError("Bạn cần tài khoản Spotify Premium để sử dụng tính năng phát nhạc!");
+  });
+  spotifyPlayer.addListener('playback_error', ({ message }) => { console.error(message); });
+
+  // Playback status updates
+  spotifyPlayer.addListener('player_state_changed', state => {
+    if (!state) return;
+
+    isPlaying = !state.paused;
+    updatePlayButtonUI(isPlaying);
+
+    // Update track info
+    const track = state.track_window.current_track;
+    if (track) {
+      document.getElementById('player-track-name').textContent = track.name;
+      document.getElementById('player-artist-name').textContent = track.artists.map(a => a.name).join(', ');
+      if (track.album.images.length > 0) {
+        document.getElementById('player-art').src = track.album.images[0].url;
+      }
+    }
+  });
+
+  // Ready
+  spotifyPlayer.addListener('ready', ({ device_id }) => {
+    console.log('Ready with Device ID', device_id);
+    spotifyDeviceId = device_id;
+
+    // Once player is ready, fetch initial data
+    currentQuery = SPOTIFY_CONFIG.DEFAULT_QUERY;
+    fetchAndRender(currentQuery);
+
+    setupPlayerControls();
+
+    // Custom progress updater
+    setInterval(() => {
+      if (isPlaying && spotifyPlayer) {
+        spotifyPlayer.getCurrentState().then(state => {
+          if (!state) return;
+          updateProgress(state.position, state.duration);
+        });
+      }
+    }, 1000);
+  });
+
+  // Not Ready
+  spotifyPlayer.addListener('not_ready', ({ device_id }) => {
+    console.log('Device ID has gone offline', device_id);
+  });
+
+  spotifyPlayer.connect();
+};
 
 function setGreeting() {
   const hour = new Date().getHours();
   let greeting = 'Good evening';
   if (hour >= 5 && hour < 12) greeting = 'Good morning';
   else if (hour >= 12 && hour < 18) greeting = 'Good afternoon';
-  
+
   const el = document.getElementById('hero-greeting');
   if (el) el.textContent = greeting;
 }
 
-// Change topbar background on scroll
 function setupScrollEffect() {
   const scrollArea = document.getElementById('content-scroll');
   const topbar = document.getElementById('topbar');
-  
+
   if (scrollArea && topbar) {
     scrollArea.addEventListener('scroll', () => {
       if (scrollArea.scrollTop > 50) {
@@ -43,9 +191,7 @@ function setupScrollEffect() {
 function focusSearch(e) {
   e.preventDefault();
   const input = document.getElementById('input-search');
-  if (input) {
-    input.focus();
-  }
+  if (input) input.focus();
 }
 
 function setupSearch() {
@@ -59,13 +205,15 @@ function setupSearch() {
     if (!query) {
       searchTimeout = setTimeout(() => {
         updateSectionTitle('Trending Now');
-        fetchAndRender(SPOTIFY_CONFIG.DEFAULT_QUERY);
+        currentQuery = SPOTIFY_CONFIG.DEFAULT_QUERY;
+        fetchAndRender(currentQuery);
       }, 400);
       return;
     }
 
     searchTimeout = setTimeout(() => {
       updateSectionTitle(`Results for "${query}"`);
+      currentQuery = query;
       fetchAndRender(query);
     }, 500);
   });
@@ -76,75 +224,98 @@ function updateSectionTitle(text) {
   if (el) el.textContent = text;
 }
 
-async function initApp() {
-  currentAudio.volume = currentVolume;
-  accessToken = await getSpotifyToken();
-  if (accessToken) {
-    await fetchAndRender(SPOTIFY_CONFIG.DEFAULT_QUERY);
+async function fetchAndRender(query, append = false) {
+  const countBtn = document.getElementById('track-count');
+
+  if (!append) {
+    showSkeletons();
+    currentOffset = 0;
   } else {
-    renderError("Không thể xác thực Spotify API. Vui lòng kiểm tra Client ID & Secret.");
-  }
-}
-
-async function getSpotifyToken() {
-  try {
-    const credentials = btoa(`${SPOTIFY_CONFIG.CLIENT_ID}:${SPOTIFY_CONFIG.CLIENT_SECRET}`);
-    const response = await axios.post(
-      'https://accounts.spotify.com/api/token',
-      'grant_type=client_credentials',
-      {
-        headers: {
-          Authorization: `Basic ${credentials}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      }
-    );
-    return response.data.access_token;
-  } catch (error) {
-    console.error('Error getting Spotify token:', error);
-    return null;
-  }
-}
-
-async function fetchAndRender(query) {
-  showSkeletons();
-  
-  if (!accessToken) {
-    accessToken = await getSpotifyToken();
-  }
-
-  try {
-    const response = await axios.get("https://api.spotify.com/v1/search", {
-      headers: {
-        Authorization: `Bearer ${accessToken}`
-      },
-      params: {
-        q: query,
-        type: "track",
-        limit: SPOTIFY_CONFIG.TRACKS_LIMIT,
-        market: "VN"
-      },
-    });
-
-    allTracks = response.data.tracks.items || [];
-    renderContent(allTracks);
-  } catch (error) {
-    if (error.response && error.response.status === 401) {
-      // Token expired, refresh and retry
-      accessToken = await getSpotifyToken();
-      if (accessToken) return fetchAndRender(query);
+    if (countBtn) {
+      countBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tải...';
+      countBtn.style.pointerEvents = 'none';
+      countBtn.style.opacity = '0.7';
     }
+  }
+
+  try {
+    let items = [];
+    let fetchOffset = currentOffset;
+    let remaining = SPOTIFY_CONFIG.TRACKS_LIMIT || 16;
+    
+    // Spotify currently restricts limit to 10 for some reason. We chunk the requests.
+    while (remaining > 0) {
+      const fetchLimit = Math.min(remaining, 10);
+      const response = await axios.get("https://api.spotify.com/v1/search", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: {
+          q: query,
+          type: "track",
+          limit: fetchLimit,
+          offset: fetchOffset,
+          market: "VN"
+        },
+      });
+      const fetched = response.data.tracks ? response.data.tracks.items : [];
+      items = items.concat(fetched);
+      
+      if (fetched.length < fetchLimit) break;
+      
+      fetchOffset += fetchLimit;
+      remaining -= fetchLimit;
+    }
+    let artists = [];
+    let albums = [];
+
+    if (currentOffset === 0) {
+      // Fetch Artists
+      const artistRes = await axios.get("https://api.spotify.com/v1/search", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { q: query, type: "artist", limit: 10, offset: 0, market: "VN" }
+      });
+      artists = artistRes.data.artists ? artistRes.data.artists.items : [];
+
+      // Fetch Albums
+      const albumRes = await axios.get("https://api.spotify.com/v1/search", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { q: query, type: "album", limit: 10, offset: 0, market: "VN" }
+      });
+      albums = albumRes.data.albums ? albumRes.data.albums.items : [];
+    }
+
+    if (append) {
+      allTracks = [...allTracks, ...items];
+    } else {
+      allTracks = items;
+    }
+
+    renderContent(allTracks);
+
+    if (currentOffset === 0) {
+      renderArtists(artists);
+      renderAlbums(albums);
+    }
+  } catch (error) {
     console.error('Error fetching tracks:', error);
-    renderError("Không thể tải nhạc. (Nếu bạn vừa mua Premium, có thể cần đợi 1 chút để Spotify cập nhật tài khoản)");
+    if (error.response && error.response.status === 401) {
+      localStorage.removeItem('spotify_access_token');
+      handleSpotifyLogin();
+    } else {
+      let debug = `Không thể tải nhạc. Lỗi: ${error.response?.data?.error?.message || error.message}`;
+      if (error.config?.params) {
+        debug += ` | Params: ${JSON.stringify(error.config.params)}`;
+      }
+      renderError(debug);
+    }
   }
 }
 
 function showSkeletons() {
   const quickPicks = document.getElementById('quick-picks');
   const trackSection = document.getElementById('track-section');
-  
+
   if (quickPicks) quickPicks.innerHTML = '';
-  
+
   if (trackSection) {
     trackSection.innerHTML = `
       <div class="track-skeleton"></div>
@@ -163,67 +334,80 @@ function renderContent(items) {
   const countBtn = document.getElementById('track-count');
 
   if (!items || items.length === 0) {
-    quickPicks.innerHTML = '';
-    trackSection.innerHTML = `
-      <div class="empty-state">
-        <i class="fa-solid fa-compact-disc"></i>
-        <h3>Không tìm thấy kết quả</h3>
-        <p>Vui lòng thử tìm kiếm với từ khóa khác.</p>
-      </div>`;
-    if (countBtn) countBtn.style.display = 'none';
+    if (currentOffset === 0) {
+      quickPicks.innerHTML = '';
+      trackSection.innerHTML = `
+        <div class="empty-state">
+          <i class="fa-solid fa-compact-disc"></i>
+          <h3>Không tìm thấy kết quả</h3>
+          <p>Vui lòng thử tìm kiếm với từ khóa khác.</p>
+        </div>`;
+      if (countBtn) countBtn.style.display = 'none';
+    }
     return;
   }
 
   if (countBtn) {
-    countBtn.style.display = 'block';
-    countBtn.textContent = `Show all (${items.length})`;
+    if (items.length < SPOTIFY_CONFIG.TRACKS_LIMIT) {
+      // Đã tải hết bài hát
+      countBtn.style.display = 'none';
+    } else {
+      countBtn.style.display = 'block';
+      countBtn.textContent = `Show more`;
+      countBtn.style.pointerEvents = 'auto';
+      countBtn.style.opacity = '1';
+    }
   }
 
-  const quickItems = items.slice(0, 6);
-  quickPicks.innerHTML = '';
-  
-  quickItems.forEach(item => {
-    const imageUrl = item.album.images[0] ? item.album.images[0].url : '';
-    const name = item.name || 'Unknown';
-    const artist = item.artists ? item.artists.map(a => a.name).join(', ') : 'Unknown Artist';
-    
-    const card = document.createElement('div');
-    card.className = 'quick-card';
-    card.innerHTML = `
-      <img src="${imageUrl}" alt="" loading="lazy">
-      <div class="quick-card-info">${escapeHtml(name)}</div>
-      <button class="play-btn">
-        <i class="fa-solid fa-play"></i>
-      </button>
-    `;
-    
-    card.addEventListener('click', () => handlePlayTrack(item, imageUrl, name, artist));
-    quickPicks.appendChild(card);
-  });
+  // Nếu là lần đầu, lấy 6 bài cho Quick Picks
+  if (currentOffset === 0) {
+    const quickItems = items.slice(0, 6);
+    quickPicks.innerHTML = '';
+    quickItems.forEach(item => {
+      const imageUrl = item.album.images[0] ? item.album.images[0].url : '';
+      const name = item.name || 'Unknown';
+      const card = document.createElement('div');
+      card.className = 'quick-card';
+      card.innerHTML = `
+        <img src="${imageUrl}" alt="" loading="lazy">
+        <div class="quick-card-info">${escapeHtml(name)}</div>
+        <button class="play-btn">
+          <i class="fa-solid fa-play"></i>
+        </button>
+      `;
+      card.addEventListener('click', () => handlePlayTrack(item));
+      quickPicks.appendChild(card);
+    });
 
-  const gridItems = items.slice(6);
-  trackSection.innerHTML = '';
-  
-  gridItems.forEach(item => {
+    // Grid cho phần còn lại
+    trackSection.innerHTML = '';
+    const gridItems = items.slice(6);
+    renderGridItems(gridItems, trackSection);
+  } else {
+    // Nếu là load thêm (append), render thẳng vào Grid
+    renderGridItems(items, trackSection);
+  }
+}
+
+function renderGridItems(items, container) {
+  items.forEach(item => {
     const imageUrl = item.album.images[0] ? item.album.images[0].url : '';
     const name = item.name || 'Unknown';
     const artist = item.artists ? item.artists.map(a => a.name).join(', ') : 'Unknown Artist';
-    const hasPreview = !!item.preview_url;
-    
+
     const card = document.createElement('div');
     card.className = 'track-card';
     card.innerHTML = `
       <img src="${imageUrl}" class="track-card-img" alt="" loading="lazy">
-      ${!hasPreview ? '<div class="no-preview-badge">No audio</div>' : ''}
       <button class="play-btn">
         <i class="fa-solid fa-play"></i>
       </button>
       <h3>${escapeHtml(name)}</h3>
       <p>${escapeHtml(artist)}</p>
     `;
-    
-    card.addEventListener('click', () => handlePlayTrack(item, imageUrl, name, artist));
-    trackSection.appendChild(card);
+
+    card.addEventListener('click', () => handlePlayTrack(item));
+    container.appendChild(card);
   });
 }
 
@@ -239,64 +423,250 @@ function renderError(msg = "Đã xảy ra lỗi. Vui lòng thử lại sau.") {
   }
 }
 
+async function handlePlayTrack(item) {
+  // Hiển thị trang chi tiết
+  showTrackDetail(item);
 
-function handlePlayTrack(item, imageUrl, name, artist) {
-  if (!item.preview_url) {
-    showToast("Bài hát này chưa hỗ trợ nghe thử preview trên API.");
+  if (!spotifyDeviceId) {
+    showToast("Không tìm thấy Web Player SDK Device.");
     return;
   }
-  
-  // If clicking same track, toggle play/pause
+
+  // If clicking same track, toggle play/pause via SDK
   if (currentTrackId === item.id) {
-    togglePlayPause();
+    if (spotifyPlayer) {
+      spotifyPlayer.togglePlay();
+    }
     return;
   }
-  
-  // New track
+
+  // New track via SDK
   currentTrackId = item.id;
-  currentAudio.src = item.preview_url;
-  currentAudio.play();
-  isPlaying = true;
-  updatePlayButtonUI(true);
-  
-  // Update Player Bar UI
-  document.getElementById('player-art').src = imageUrl;
-  document.getElementById('player-track-name').textContent = name;
-  document.getElementById('player-artist-name').textContent = artist;
-  
-  // Update heart active state randomly for demo
-  const heart = document.getElementById('player-heart');
-  if (Math.random() > 0.5) {
-    heart.classList.add('active');
-    heart.innerHTML = '<i class="fa-solid fa-heart"></i>';
-  } else {
-    heart.classList.remove('active');
-    heart.innerHTML = '<i class="fa-regular fa-heart"></i>';
+
+  try {
+    await axios.put(`https://api.spotify.com/v1/me/player/play?device_id=${spotifyDeviceId}`, {
+      uris: [item.uri]
+    }, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    isPlaying = true;
+    updatePlayButtonUI(true);
+  } catch (err) {
+    console.error('Error playing track:', err);
+    if (err.response?.status === 403) {
+      showToast("Tài khoản của bạn phải là Premium để phát nhạc!");
+    } else {
+      showToast("Không thể phát bài hát này.");
+    }
+  }
+}
+
+// UI Handlers for new features
+function setupUIHandlers() {
+  // Back button
+  const btnBack = document.getElementById('btn-back');
+  if (btnBack) {
+    btnBack.addEventListener('click', () => {
+      document.getElementById('home-view').classList.remove('hidden');
+      document.getElementById('track-detail-view').classList.add('hidden');
+      btnBack.disabled = true;
+    });
+  }
+
+  // Create Playlist buttons
+  document.querySelectorAll('.lib-btn, .promo-btn').forEach(btn => {
+    if (btn.textContent.includes('Create playlist') || btn.title === 'Create playlist') {
+      btn.addEventListener('click', createPlaylist);
+    }
+  });
+
+  // Browse podcasts
+  const browseBtn = document.getElementById('btn-browse-podcasts');
+  if (browseBtn) {
+    browseBtn.addEventListener('click', () => {
+      document.getElementById('input-search').value = 'podcast';
+      currentQuery = 'podcast';
+      updateSectionTitle(`Results for "podcast"`);
+      fetchAndRender('podcast');
+      showToast('Đang tìm kiếm podcasts...');
+    });
+  }
+
+  // Show all button
+  const showAllBtn = document.getElementById('track-count');
+  if (showAllBtn) {
+    showAllBtn.addEventListener('click', () => {
+      currentOffset += SPOTIFY_CONFIG.TRACKS_LIMIT;
+      fetchAndRender(currentQuery, true);
+    });
+  }
+}
+
+function renderArtists(artists) {
+  const container = document.getElementById('artists-container');
+  const section = document.getElementById('artist-section');
+  if (!artists || artists.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'block';
+  section.innerHTML = '';
+
+  const items = artists.slice(0, 10);
+  items.forEach(artist => {
+    const imageUrl = artist.images && artist.images.length > 0 ? artist.images[0].url : 'https://via.placeholder.com/150';
+    const card = document.createElement('div');
+    card.className = 'track-card artist-card';
+    card.innerHTML = `
+      <img src="${imageUrl}" class="track-card-img" alt="" loading="lazy">
+      <h3>${escapeHtml(artist.name)}</h3>
+      <p>Nghệ sĩ</p>
+    `;
+    section.appendChild(card);
+  });
+}
+
+function renderAlbums(albums) {
+  const container = document.getElementById('albums-container');
+  const section = document.getElementById('album-section');
+  if (!albums || albums.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'block';
+  section.innerHTML = '';
+
+  const items = albums.slice(0, 10);
+  items.forEach(album => {
+    const imageUrl = album.images && album.images.length > 0 ? album.images[0].url : 'https://via.placeholder.com/150';
+    const artistName = album.artists ? album.artists.map(a => a.name).join(', ') : '';
+    const card = document.createElement('div');
+    card.className = 'track-card';
+    card.innerHTML = `
+      <img src="${imageUrl}" class="track-card-img" alt="" loading="lazy">
+      <h3>${escapeHtml(album.name)}</h3>
+      <p>${escapeHtml(artistName)}</p>
+    `;
+    section.appendChild(card);
+  });
+}
+
+function showTrackDetail(track) {
+  document.getElementById('home-view').classList.add('hidden');
+  document.getElementById('track-detail-view').classList.remove('hidden');
+  document.getElementById('btn-back').disabled = false;
+
+  const coverUrl = track.album.images && track.album.images.length > 0 ? track.album.images[0].url : '';
+  document.getElementById('detail-cover').src = coverUrl;
+  document.getElementById('detail-title').textContent = track.name;
+
+  const artistsNames = track.artists ? track.artists.map(a => a.name).join(', ') : 'Unknown Artist';
+  document.getElementById('detail-artists').textContent = artistsNames;
+  document.getElementById('detail-year').textContent = track.album.release_date ? track.album.release_date.split('-')[0] : '2026';
+  document.getElementById('detail-duration').textContent = formatTime(track.duration_ms / 1000);
+
+  const hues = [0, 20, 40, 120, 200, 280, 320];
+  const randHue = hues[Math.floor(Math.random() * hues.length)];
+  document.querySelector('.track-detail-header').style.background = `linear-gradient(transparent, rgba(0,0,0,0.5)), hsl(${randHue}, 50%, 20%)`;
+
+  const detailArtistsColumn = document.getElementById('detail-artists-column');
+  if (detailArtistsColumn && track.artists) {
+    detailArtistsColumn.innerHTML = '';
+    track.artists.forEach(artist => {
+      const card = document.createElement('div');
+      card.className = 'artist-circle-card';
+      card.innerHTML = `
+        <img src="https://via.placeholder.com/80" class="artist-circle-img" alt="">
+        <div class="artist-circle-info">
+          <span class="artist-circle-subtitle">Nghệ sĩ</span>
+          <span class="artist-circle-title">${escapeHtml(artist.name)}</span>
+        </div>
+      `;
+      detailArtistsColumn.appendChild(card);
+
+      if (accessToken) {
+        axios.get(`https://api.spotify.com/v1/artists/${artist.id}`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        }).then(res => {
+          if (res.data.images && res.data.images.length > 0) {
+            card.querySelector('img').src = res.data.images[0].url;
+          }
+        }).catch(err => console.error(err));
+      }
+    });
+  }
+
+  const detailPlayBtn = document.getElementById('detail-play-btn');
+  const newPlayBtn = detailPlayBtn.cloneNode(true);
+  detailPlayBtn.parentNode.replaceChild(newPlayBtn, detailPlayBtn);
+
+  newPlayBtn.addEventListener('click', () => {
+    if (spotifyPlayer) spotifyPlayer.togglePlay();
+  });
+}
+
+async function createPlaylist() {
+  if (!accessToken) return;
+  playlistCount++;
+
+  try {
+    // Sử dụng endpoint mới: POST /me/playlists
+    const res = await axios.post(`https://api.spotify.com/v1/me/playlists`, {
+      name: `ArtistAutrian Playlist #${playlistCount}`,
+      description: "Tạo từ ArtistAutrian Web Player",
+      public: false
+    }, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+
+    // Append to UI
+    const playlistContainer = document.getElementById('user-playlists');
+    if (playlistContainer) {
+      const pl = document.createElement('div');
+      pl.className = 'library-title';
+      pl.style.marginTop = '12px';
+      pl.style.fontSize = '14px';
+      pl.innerHTML = `<i class="fa-solid fa-music"></i> <span>${escapeHtml(res.data.name)}</span>`;
+      playlistContainer.appendChild(pl);
+    }
+
+    showToast("Đã tạo playlist thành công trên Spotify!");
+  } catch (err) {
+    console.error(err);
+    showToast("Không thể tạo playlist (Cần quyền tương ứng).");
   }
 }
 
 function setupPlayerControls() {
   const btnPlay = document.getElementById('btn-play');
-  
-  btnPlay.addEventListener('click', togglePlayPause);
-  
-  // Audio event listeners
-  currentAudio.addEventListener('timeupdate', updateProgress);
-  currentAudio.addEventListener('ended', () => {
-    isPlaying = false;
-    updatePlayButtonUI(false);
-    resetProgress();
+  btnPlay.addEventListener('click', () => {
+    if (spotifyPlayer) spotifyPlayer.togglePlay();
   });
-  
+
+  document.getElementById('btn-next').addEventListener('click', () => {
+    if (spotifyPlayer) spotifyPlayer.nextTrack();
+  });
+
+  document.getElementById('btn-prev').addEventListener('click', () => {
+    if (spotifyPlayer) spotifyPlayer.previousTrack();
+  });
+
   // Seek bar
   const progressWrap = document.getElementById('progress-wrap');
   progressWrap.addEventListener('click', (e) => {
-    if (!currentAudio.src) return;
+    if (!spotifyPlayer) return;
     const rect = progressWrap.getBoundingClientRect();
     const percent = (e.clientX - rect.left) / rect.width;
-    currentAudio.currentTime = percent * currentAudio.duration;
+
+    spotifyPlayer.getCurrentState().then(state => {
+      if (!state) return;
+      spotifyPlayer.seek(percent * state.duration);
+    });
   });
-  
+
   // Volume bar
   const volumeWrap = document.querySelector('.volume-bar-wrap');
   volumeWrap.addEventListener('click', (e) => {
@@ -304,29 +674,16 @@ function setupPlayerControls() {
     const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     setVolume(percent);
   });
-  
+
   // Mute button
   const btnMute = document.getElementById('btn-mute');
   btnMute.addEventListener('click', () => {
-    if (currentAudio.volume > 0) {
+    if (currentVolume > 0) {
       setVolume(0);
     } else {
       setVolume(0.8);
     }
   });
-}
-
-function togglePlayPause() {
-  if (!currentAudio.src) return;
-  
-  if (isPlaying) {
-    currentAudio.pause();
-    isPlaying = false;
-  } else {
-    currentAudio.play();
-    isPlaying = true;
-  }
-  updatePlayButtonUI(isPlaying);
 }
 
 function updatePlayButtonUI(playing) {
@@ -338,19 +695,19 @@ function updatePlayButtonUI(playing) {
   }
 }
 
-function updateProgress() {
+function updateProgress(position, duration) {
   const fill = document.getElementById('progress-fill');
   const thumb = document.getElementById('progress-thumb');
   const timeCurrent = document.getElementById('time-current');
   const timeTotal = document.getElementById('time-total');
-  
-  if (currentAudio.duration) {
-    const percent = (currentAudio.currentTime / currentAudio.duration) * 100;
+
+  if (duration) {
+    const percent = (position / duration) * 100;
     fill.style.width = `${percent}%`;
     thumb.style.left = `${percent}%`;
-    
-    timeCurrent.textContent = formatTime(currentAudio.currentTime);
-    timeTotal.textContent = formatTime(currentAudio.duration);
+
+    timeCurrent.textContent = formatTime(position / 1000);
+    timeTotal.textContent = formatTime(duration / 1000);
   }
 }
 
@@ -362,11 +719,13 @@ function resetProgress() {
 
 function setVolume(percent) {
   currentVolume = percent;
-  currentAudio.volume = percent;
-  
+  if (spotifyPlayer) {
+    spotifyPlayer.setVolume(percent);
+  }
+
   document.getElementById('volume-fill').style.width = `${percent * 100}%`;
   document.getElementById('volume-thumb').style.left = `${percent * 100}%`;
-  
+
   const icon = document.querySelector('#btn-mute i');
   if (percent === 0) {
     icon.className = 'fa-solid fa-volume-xmark';
@@ -406,6 +765,15 @@ function showToast(message) {
 }
 
 function handleLogin() {
-  showToast('Opening Spotify...');
   window.open('https://open.spotify.com', '_blank');
 }
+
+function scrollSlider(containerId, direction) {
+  const container = document.getElementById(containerId);
+  if (container) {
+    // Scroll 1 card width + gap = approx 200px
+    const scrollAmount = container.clientWidth * 0.8;
+    container.scrollBy({ left: scrollAmount * direction, behavior: 'smooth' });
+  }
+}
+
