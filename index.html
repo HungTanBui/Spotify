@@ -1,308 +1,273 @@
 <!DOCTYPE html>
 <html lang="vi">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Khám phá và nghe nhạc trending — ArtistAutrian Web Player" />
-    <title>ArtistAutrian — Music Player</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <div class="app-shell">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Khám phá và nghe nhạc trending — Phonia Dashboard" />
+  <title>TanHung — Music Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
 
-      <aside class="sidebar" id="sidebar">
-
-        <!-- Logo -->
-        <div class="sidebar-logo">
-          <div class="logo" style="display: flex; align-items: center; gap: 10px;">
-            <i class="fa-solid fa-music" style="font-size: 28px; color: var(--spotify-green);"></i>
-            <h1 style="font-size: 22px; font-weight: 800; color: var(--text-base); margin: 0;">ArtistAutrian</h1>
-          </div>
-        </div>
-
-        <!-- Nav -->
-        <nav class="sidebar-nav">
-          <a href="#" class="nav-item active" id="nav-home">
-            <i class="fa-solid fa-house nav-icon"></i>
-            <span>Home</span>
-          </a>
-          <a href="#" class="nav-item" id="nav-search" onclick="focusSearch(event)">
-            <i class="fa-solid fa-magnifying-glass nav-icon"></i>
-            <span>Search</span>
-          </a>
-        </nav>
-
-        <!-- Library -->
-        <div class="sidebar-library">
-          <div class="library-header">
-            <div class="library-title">
-              <i class="fa-solid fa-book-bookmark"></i>
-              <span>Your Library</span>
-            </div>
-            <button class="lib-btn" title="Create playlist">
-              <i class="fa-solid fa-plus"></i>
-            </button>
-          </div>
-
-          <div class="library-promo">
-            <p class="promo-title">Create your first playlist</p>
-            <p class="promo-sub">It's easy, we'll help you</p>
-            <button class="promo-btn">Create playlist</button>
-          </div>
-
-          <div class="library-promo" style="margin-top:12px">
-            <p class="promo-title">Let's find some podcasts to follow</p>
-            <p class="promo-sub">We'll keep you updated on new episodes</p>
-            <button class="promo-btn" id="btn-browse-podcasts">Browse podcasts</button>
-          </div>
-          
-          <div id="user-playlists" class="user-playlists"></div>
-        </div>
-
-      </aside>
-
-      <div class="main-wrapper">
-
-        <!-- Top Topbar -->
-        <header class="topbar" id="topbar">
-          <div class="topbar-left">
-            <button class="topbar-arrow" id="btn-back" disabled title="Back">
-              <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <button class="topbar-arrow" id="btn-forward" disabled title="Forward">
-              <i class="fa-solid fa-chevron-right"></i>
-            </button>
-          </div>
-
-          <!-- Search Bar (topbar) -->
-          <div class="topbar-search" id="topbar-search-wrap">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <input
-              type="text"
-              id="input-search"
-              placeholder="What do you want to play?"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
-
-          <div class="topbar-right">
-            <button class="topbar-pill" onclick="handleLogin()">
-              <i class="fa-brands fa-spotify"></i>
-              Open Spotify
-            </button>
-          </div>
-        </header>
-
-        <!-- Scrollable Content -->
-        <main class="content-scroll" id="content-scroll">
-
-          <!-- Dynamic gradient hero -->
-          <div class="content-gradient" id="content-gradient"></div>
-
-          <!-- HOME VIEW -->
-          <div id="home-view">
-            <!-- Greeting -->
-            <section class="greeting-section">
-              <!-- Quick picks row (featured 6 cards) -->
-              <div class="quick-picks" id="quick-picks">
-                <!-- populated by JS -->
-              </div>
-            </section>
-
-            <!-- Popular Artists -->
-            <section class="tracks-section" id="artists-container" style="display: none; padding-top: 0;">
-              <div class="tracks-header">
-                <h2 class="tracks-title">Popular Artists</h2>
-                <div class="slider-controls">
-                  <button class="slider-arrow" onclick="scrollSlider('artist-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
-                  <button class="slider-arrow" onclick="scrollSlider('artist-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-              </div>
-              <div class="tracks-grid artists-grid" id="artist-section">
-                <!-- populated by JS -->
-              </div>
-            </section>
-            
-            <!-- Popular Albums -->
-            <section class="tracks-section" id="albums-container" style="display: none; padding-top: 0;">
-              <div class="tracks-header">
-                <h2 class="tracks-title">Albums</h2>
-                <div class="slider-controls">
-                  <button class="slider-arrow" onclick="scrollSlider('album-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
-                  <button class="slider-arrow" onclick="scrollSlider('album-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-              </div>
-              <div class="tracks-grid" id="album-section">
-                <!-- populated by JS -->
-              </div>
-            </section>
-
-          <!-- Main Track Grid -->
-          <section class="tracks-section">
-            <div class="tracks-header">
-              <h2 class="tracks-title" id="section-title">Trending Now</h2>
-              <div style="display: flex; gap: 16px; align-items: center;">
-                <div class="slider-controls">
-                  <button class="slider-arrow" onclick="scrollSlider('track-section', -1)"><i class="fa-solid fa-chevron-left"></i></button>
-                  <button class="slider-arrow" onclick="scrollSlider('track-section', 1)"><i class="fa-solid fa-chevron-right"></i></button>
-                </div>
-                <button class="show-all-btn" id="track-count">Show all</button>
-              </div>
-            </div>
-            <div class="tracks-grid" id="track-section">
-              <!-- Skeleton -->
-              <div class="track-skeleton"></div>
-              <div class="track-skeleton"></div>
-              <div class="track-skeleton"></div>
-              <div class="track-skeleton"></div>
-              <div class="track-skeleton"></div>
-            </div>
-          </section>
-          </div> <!-- END HOME VIEW -->
-
-          <!-- TRACK DETAIL VIEW -->
-          <div id="track-detail-view" class="hidden">
-            <!-- Huge Header -->
-            <div class="track-detail-header">
-              <img src="" id="detail-cover" alt="Cover" class="detail-cover" />
-              <div class="detail-meta">
-                <span class="detail-type">Bài hát</span>
-                <h1 id="detail-title" class="detail-title">Title</h1>
-                <div class="detail-artist-info">
-                  <img src="" id="detail-artist-avatar" alt="Artist" class="detail-artist-avatar hidden" />
-                  <span id="detail-artists" class="detail-artists">Artist</span>
-                  <span class="detail-bullet">•</span>
-                  <span id="detail-year" class="detail-year">2026</span>
-                  <span class="detail-bullet">•</span>
-                  <span id="detail-duration" class="detail-duration">0:00</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="track-detail-actions">
-              <button class="detail-play-btn" id="detail-play-btn">
-                <i class="fa-solid fa-play"></i>
-              </button>
-              <button class="detail-action-btn"><i class="fa-regular fa-heart"></i></button>
-              <button class="detail-action-btn"><i class="fa-solid fa-ellipsis"></i></button>
-            </div>
-
-            <div class="track-detail-content">
-              <div class="lyrics-column">
-                <h2>Lời bài hát</h2>
-                <div class="lyrics-text" id="detail-lyrics">
-                  I feel the pain and anger, wicked monster, losin' control<br>
-                  I'm ready for a battle, wakened shadow, blood on my soul<br>
-                  Burn it, burning it all, heavens, let them fall (ha-ha)<br>
-                  They taste of bitter ashes, littered plastic, crumblin' away<br>
-                  They glimpse the broken faces, devil racin', searching for faith<br>
-                  Crushing, crushing it all, shadows, watch them crawl (ah-ha-ha)
-                </div>
-              </div>
-              <div class="artists-column" id="detail-artists-column">
-                <!-- JS will populate -->
-              </div>
-            </div>
-          </div> <!-- END TRACK DETAIL VIEW -->
-
-        </main>
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <i class="fa-solid fa-compact-disc"></i>
+        <span>TanHung</span>
       </div>
 
-    </div><!-- end app-shell -->
+      <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" id="nav-discover">
+          <i class="fa-solid fa-border-all nav-icon"></i>
+          <span>Discover</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-trends">
+          <i class="fa-solid fa-fire nav-icon"></i>
+          <span>Trends</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-genres">
+          <i class="fa-solid fa-music nav-icon"></i>
+          <span>Genres</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-radio">
+          <i class="fa-solid fa-radio nav-icon"></i>
+          <span>Radio</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-artist">
+          <i class="fa-solid fa-microphone-lines nav-icon"></i>
+          <span>Artist</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-albums">
+          <i class="fa-solid fa-record-vinyl nav-icon"></i>
+          <span>Albums</span>
+        </a>
+      </nav>
 
-    <div class="player-bar" id="player-bar">
-
-      <!-- Track Info -->
-      <div class="player-track" id="player-track">
-        <div class="player-art-wrap">
-          <img id="player-art" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="player-art" style="background-color: #282828;" />
-          <div class="player-art-glow" id="player-art-glow"></div>
+      <div class="library-section">
+        <div class="library-header">
+          <span>My Library</span>
+          <button id="btn-create-playlist" title="Create Playlist">
+            <i class="fa-solid fa-plus"></i>
+          </button>
         </div>
-        <div class="player-meta">
-          <div class="player-track-name" id="player-track-name">—</div>
-          <div class="player-artist-name" id="player-artist-name">—</div>
+        <div id="user-playlists" class="user-playlists">
+          <div class="playlist-item">
+            <i class="fa-solid fa-compact-disc"></i>
+            <span>Best of year</span>
+          </div>
+          <div class="playlist-item">
+            <i class="fa-solid fa-compact-disc"></i>
+            <span>Best of month</span>
+          </div>
+          <div class="playlist-item">
+            <i class="fa-solid fa-compact-disc"></i>
+            <span>Folk diary</span>
+          </div>
         </div>
-        <button class="player-heart" id="player-heart" title="Save to liked songs">
-          <i class="fa-regular fa-heart"></i>
-        </button>
       </div>
+    </aside>
 
-      <!-- Controls -->
-      <div class="player-controls">
-        <div class="control-buttons">
-          <button class="ctrl-btn ctrl-secondary" id="btn-shuffle" title="Shuffle">
-            <i class="fa-solid fa-shuffle"></i>
-          </button>
-          <button class="ctrl-btn ctrl-secondary" id="btn-prev" title="Previous">
-            <i class="fa-solid fa-backward-step"></i>
-          </button>
-          <button class="ctrl-btn ctrl-play" id="btn-play" title="Play/Pause">
-            <i class="fa-solid fa-play"></i>
-          </button>
-          <button class="ctrl-btn ctrl-secondary" id="btn-next" title="Next">
-            <i class="fa-solid fa-forward-step"></i>
-          </button>
-          <button class="ctrl-btn ctrl-secondary" id="btn-repeat" title="Repeat">
-            <i class="fa-solid fa-repeat"></i>
-          </button>
+    <!-- MAIN DASHBOARD -->
+    <div class="main-wrapper">
+      
+      <!-- HEADER -->
+      <header class="topbar" id="topbar">
+        <div class="header-title">
+          <h2 id="section-title">Discover</h2>
+          <p>Sed ut perspiciatis unde omnis iste natus error sit</p>
         </div>
 
-        <!-- Progress -->
-        <div class="progress-row">
-          <span class="time-label" id="time-current">0:00</span>
-          <div class="progress-bar-wrap" id="progress-wrap">
-            <div class="progress-bar-bg">
-              <div class="progress-bar-fill" id="progress-fill"></div>
-              <div class="progress-thumb" id="progress-thumb"></div>
+        <div class="header-right">
+          <div class="search-wrapper">
+            <div class="search-bar">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="input-search" placeholder="Search anything here..." autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="search-dropdown" id="search-dropdown">
+              <!-- Populated by JS -->
             </div>
           </div>
-          <span class="time-label" id="time-total">0:30</span>
+          <button class="notification-btn">
+            <i class="fa-regular fa-bell"></i>
+          </button>
+          <img src="https://via.placeholder.com/150" alt="Avatar" class="user-avatar" id="user-avatar" />
+        </div>
+      </header>
+
+      <!-- CONTENT -->
+      <main class="dashboard-content" id="dashboard-content">
+        
+        <!-- View: Discover -->
+        <div id="view-discover" class="app-view active">
+          <!-- DISCOVER GRID (4 CARDS) -->
+          <div class="discover-grid" id="discover-grid">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- BOTTOM GRID -->
+          <div class="bottom-grid">
+            <!-- PLAYLIST TABLE -->
+            <div class="playlist-section">
+              <div class="section-title">
+                <h3>Playlist</h3>
+                <span class="btn-switch-view" data-target="view-trends">Show all</span>
+              </div>
+              <table class="playlist-table" id="playlist-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Artist</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="playlist-tbody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- TOP ARTIST -->
+            <div class="top-artist-section">
+              <div class="section-title">
+                <h3>Top Artist</h3>
+              </div>
+              <div class="artist-card-bg">
+                <div class="artist-list" id="artist-list">
+                  <!-- Populated by JS -->
+                </div>
+                <div class="show-all-btn btn-switch-view" data-target="view-artist">Show all</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- View: Trends (Full Playlist Cards) -->
+        <div id="view-trends" class="app-view">
+          <div class="section-title">
+            <h3>Trending Tracks</h3>
+          </div>
+          <div class="trends-grid" id="full-trends-grid">
+            <!-- Populated by JS -->
+          </div>
+          <div class="show-all-btn" id="btn-load-more-trends">Load more</div>
+        </div>
+
+        <!-- View: Artist (Full Artist Grid) -->
+        <div id="view-artist" class="app-view">
+          <div class="section-title">
+            <h3>Popular Artists</h3>
+          </div>
+          <div class="artist-grid" id="full-artist-grid">
+            <!-- Populated by JS -->
+          </div>
+          <div class="show-all-btn" id="btn-load-more-artist">Load more</div>
+        </div>
+
+        <!-- View: Coming Soon -->
+        <div id="view-coming-soon" class="app-view">
+          <div class="coming-soon-container">
+            <i class="fa-solid fa-person-digging"></i>
+            <h2>Coming Soon</h2>
+            <p>This feature is currently under development.</p>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- PLAYER WIDGET (FLOATING) -->
+      <div class="player-widget" id="player-widget">
+        <img src="https://via.placeholder.com/300" alt="Cover" class="player-cover" id="player-cover" />
+        <div class="player-info">
+          <h4 id="player-title">The Concert</h4>
+          <p id="player-artist">Adventure Band</p>
+        </div>
+        
+        <div class="player-progress">
+          <span id="player-time-current">02:32</span>
+          <div class="progress-bar" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span id="player-time-total">04:01</span>
+        </div>
+
+        <div class="player-controls">
+          <button id="btn-shuffle"><i class="fa-solid fa-shuffle"></i></button>
+          <button id="btn-prev"><i class="fa-solid fa-backward-step"></i></button>
+          <button class="play-btn" id="btn-play-pause"><i class="fa-solid fa-play" id="play-icon"></i></button>
+          <button id="btn-next"><i class="fa-solid fa-forward-step"></i></button>
+          <button id="btn-repeat"><i class="fa-solid fa-repeat"></i></button>
+        </div>
+
+        <div class="player-volume">
+          <i class="fa-solid fa-volume-high" id="volume-icon"></i>
+          <div class="volume-bar" id="volume-bar">
+            <div class="volume-fill" id="volume-fill" style="width: 80%"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Right Controls -->
-      <div class="player-right">
-        <button class="ctrl-btn ctrl-secondary sm" title="Queue">
-          <i class="fa-solid fa-list"></i>
-        </button>
-        <div class="volume-group">
-          <button class="ctrl-btn ctrl-secondary sm" id="btn-mute" title="Mute">
-            <i class="fa-solid fa-volume-high"></i>
-          </button>
-          <div class="volume-bar-wrap">
-            <div class="volume-bar-bg">
-              <div class="volume-bar-fill" id="volume-fill" style="width:80%"></div>
-              <div class="volume-thumb" id="volume-thumb"></div>
+      <!-- TRACK DETAIL VIEW (OVERLAY) -->
+      <div class="track-detail-view" id="track-detail-view">
+        <div class="td-header">
+          <button class="td-back-btn" id="btn-close-detail"><i class="fa-solid fa-chevron-left"></i></button>
+          <div class="td-header-info">
+            <h2>Now Playing</h2>
+            <p>Track Details</p>
+          </div>
+        </div>
+        <div class="td-content">
+          <div class="td-left">
+            <!-- Mock Lyrics -->
+            <p class="lyrics-text">Yeah, you're lookin' at the truth</p>
+            <p class="lyrics-text">The money never lie, no</p>
+            <p class="lyrics-text">I'm the one, yeah, I'm the one</p>
+            <p class="lyrics-text">Early mornin' in the dawn</p>
+            <p class="lyrics-text" style="color:var(--text-bright)">Know you wanna ride now (Let's ride, let's ride)</p>
+          </div>
+          <div class="td-right">
+            <img src="https://via.placeholder.com/500" alt="Cover" class="td-cover" id="td-cover" />
+            <div class="td-artist-card">
+              <div class="td-artist-header">
+                <img src="https://via.placeholder.com/150" alt="Artist" class="td-artist-avatar" id="td-artist-avatar" />
+                <div class="td-artist-info">
+                  <span>Artist</span>
+                  <h4 id="td-artist-name">Artist Name</h4>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-    </div><!-- end player-bar -->
-
-    <div class="toast-container" id="toast-container" aria-live="polite"></div>
-
-    <!-- Login Overlay -->
-    <div id="login-overlay" class="login-overlay">
-      <div class="login-box">
-        <i class="fa-brands fa-spotify login-logo" style="font-size: 50px; color: var(--spotify-green);"></i>
-        <h2 style="margin: 15px 0;">ArtistAutrian Player</h2>
-        <p style="color: #b3b3b3; line-height: 1.5; margin-bottom: 20px;">Vui lòng đăng nhập bằng tài khoản Spotify Premium để có thể nghe nhạc trọn vẹn.</p>
-        <button id="btn-login" class="promo-btn" style="width: 100%; font-size: 16px; padding: 12px; background: var(--spotify-green); color: black;">
-          Đăng nhập Spotify
-        </button>
-      </div>
     </div>
+  </div>
 
-    <!-- Spotify Web Playback SDK -->
-    <script src="https://sdk.scdn.co/spotify-player.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.9.0/axios.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-    <script src="config.js"></script>
-    <script src="script.js"></script>
-  </body>
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="login-overlay">
+    <div class="login-box">
+      <i class="fa-brands fa-spotify"></i>
+      <h2>Phonia x Spotify</h2>
+      <p>Connect your Spotify Premium account to access the ultimate dashboard experience.</p>
+      <button class="btn-login" id="btn-login">
+        <i class="fa-brands fa-spotify"></i> Connect Spotify
+      </button>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- SDK -->
+  <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  <!-- Axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <!-- App Scripts -->
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
 </html>
